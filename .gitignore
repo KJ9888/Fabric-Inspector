@@ -1,0 +1,34 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Node
+node_modules/
+dist/
+
+# Environment variables
+.env
+.env.*
+
+# IDE
+.vscode/
+
+# Ultralytics
+.ultralytics/
+
+# Database and logs
+*.db
+*.log
+
+# Model weights (large files)
+*.pt
+*.pkl
+
+# OS files
+.DS_Store
+Thumbs.db

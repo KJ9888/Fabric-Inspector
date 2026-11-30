@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FabricVision 6-Model Standalone Inspection Panel</title>
+    <style>
+        :root {
+            --bg: #090d16;
+            --card: #111827;
+            --border: #1f2937;
+            --text: #f3f4f6;
+            --muted: #9ca3af;
+            --sky: #38bdf8;
+            --emerald: #10b981;
+            --rose: #f43f5e;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: Inter, system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 24px;
+            background-color: var(--bg);
+            color: var(--text);
+        }
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            background: var(--card);
+            padding: 24px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+        }
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 16px;
+            margin-bottom: 20px;
+            gap: 12px;
+        }
+        h2 { margin: 0; font-size: 1.35rem; color: #fff; }
+        .sub { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+        .control-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        input[type="file"], input[type="text"], select {
+            background: #030712;
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+        }
+        button {
+            padding: 9px 16px;
+            font-weight: 600;
+            font-size: 0.84rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: opacity 0.15s;
+        }
+        button:hover { opacity: 0.9; }
+        .btn-all { background: linear-gradient(135deg, #0ea5e9, #4f46e5); color: white; }
+        .btn-det { background: #ef4444; color: white; }
+        .btn-seg { background: #0284c7; color: white; }
+        .btn-cls { background: #059669; color: white; }
+        #canvas-wrapper {
+            margin-top: 16px;
+            background: #030712;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            overflow-x: auto;
+        }
+        canvas {
+            max-width: 100%;
+            max-height: 440px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            display: block;
+            margin: 0 auto;
+            border-radius: 6px;
+        }
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 14px;
+            margin-top: 18px;
+        }
+        .result-box {
+            background: #030712;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px;
+            font-size: 0.85rem;
+        }
+        .result-box h4 {
+            margin: 0 0 8px 0;
+            color: var(--sky);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <h2>Real-Time 6-Model Fabric Inspection Panel</h2>
+                <div class="sub">YOLO11m Detection • 3× Sliced Segmentation (Opt 256px, Patches 640px, Semantic #6) • ResNet18 • GLCM+LBP RF</div>
+            </div>
+            <div>
+                <label style="font-size:0.8rem;color:var(--muted);">FastAPI URL: </label>
+                <input type="text" id="apiUrl" value="http://10.118.41.57:8000" style="width:190px;" />
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <input type="file" id="imageLoader" accept="image/*" />
+            <button class="btn-all" onclick="runInspection('all')">Run Unified 6-Model Inspection</button>
+            <button class="btn-det" onclick="runInspection('detect')">Run YOLO11m Detection</button>
+            <button class="btn-seg" onclick="runInspection('segment')">Run Sliced Segmentation</button>
+            <button class="btn-cls" onclick="runInspection('classify')">Run Dual Classifiers</button>
+        </div>
+
+        <div id="canvas-wrapper">
+            <canvas id="viewport"></canvas>
+        </div>
+
+        <div class="results-grid" id="resultsOutput"></div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('viewport');
+        const ctx = canvas.getContext('2d');
+        const imageLoader = document.getElementById('imageLoader');
+        const resultsOutput = document.getElementById('resultsOutput');
+        let originalImage = null;
+        let fileObject = null;
+
+        imageLoader.addEventListener('change', function(e) {
+            const reader = new FileReader();
+            fileObject = e.target.files[0];
+            if (!fileObject) return;
+            reader.onload = function(event) {
+                originalImage = new Image();
+                originalImage.onload = function() {
+                    canvas.width = originalImage.width;
+                    canvas.height = originalImage.height;
+                    ctx.drawImage(originalImage, 0, 0);
+                };
+                originalImage.src = event.target.result;
+            };
+            reader.readAsDataURL(fileObject);
+        }, false);
+
+        function drawPolygons(polygons, color) {
+            if (!polygons) return;
+            polygons.forEach(poly => {
+                const pts = poly.polygon || poly;
+                if (!pts || pts.length < 3) return;
+                ctx.beginPath();
+                ctx.moveTo(pts[0][0], pts[0][1]);
+                for (let i = 1; i < pts.length; i++) {
+                    ctx.lineTo(pts[i][0], pts[i][1]);
+                }
+                ctx.closePath();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            });
+        }
+
+        function drawBoxes(predictions) {
+            if (!predictions) return;
+            predictions.forEach(pred => {
+                const [x1, y1, x2, y2] = pred.box;
+                ctx.strokeStyle = "#ef4444";
+                ctx.lineWidth = 3;
+                ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+                ctx.fillStyle = "#ef4444";
+                ctx.font = "bold 14px Arial";
+                ctx.fillText(`${pred.class} (${(pred.confidence * 100).toFixed(0)}%)`, x1, Math.max(16, y1 - 5));
+            });
+        }
+
+        async function runInspection(mode) {
+            if (!fileObject) {
+                alert('Please select a fabric strip or patch image first!');
+                return;
+            }
+            const baseUrl = document.getElementById('apiUrl').value.replace(/\/+$/, '');
+            const formData = new FormData();
+            formData.append("file", fileObject);
+
+            let endpoint = `${baseUrl}/predict/all`;
+            if (mode === 'detect') endpoint = `${baseUrl}/predict/detect`;
+            if (mode === 'segment') endpoint = `${baseUrl}/predict/segment?model_key=all`;
+            if (mode === 'classify') endpoint = `${baseUrl}/predict/classify?Classifier=both`;
+
+            try {
+                const response = await fetch(endpoint, { method: 'POST', body: formData });
+                const data = await response.json();
+                ctx.drawImage(originalImage, 0, 0);
+
+                if (mode === 'detect') {
+                    drawBoxes(data.predictions);
+                } else if (mode === 'segment') {
+                    drawPolygons(data.polygons, "#38bdf8");
+                } else if (mode === 'all') {
+                    drawPolygons(data.segmentation?.models?.yolo11m_seg_opt?.polygons, "#38bdf8");
+                    drawPolygons(data.segmentation?.models?.yolo11m_seg_patches?.polygons, "#10b981");
+                    drawPolygons(data.segmentation?.models?.yolo11m_seg_prev?.polygons, "#f43f5e");
+                    drawBoxes(data.detection?.predictions);
+                }
+
+                resultsOutput.innerHTML = `<div class="result-box"><pre style="margin:0;white-space:pre-wrap;color:#cbd5e1;">${JSON.stringify(data.verdict || data.consensus || { detected_segments: data.detected_segments, count: data.count }, null, 2)}</pre></div>`;
+            } catch (err) {
+                alert("Error calling FastAPI backend: " + err.message);
+            }
+        }
+    </script>
+</body>
+</html>
