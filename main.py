@@ -1689,7 +1689,19 @@ def encode_grayscale_base64(img_gray: np.ndarray) -> str:
 # ==============================================================================
 # ESP32 + DHT22 Environmental Telemetry Store
 # ==============================================================================
-SERVER_HOST_IP = os.environ.get("SERVER_HOST_IP", "10.118.41.57")
+def _detect_local_ip() -> str:
+    import socket
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
+SERVER_HOST_IP = os.environ.get("SERVER_HOST_IP", _detect_local_ip())
 TELEMETRY_STALE_S = float(os.environ.get("TELEMETRY_STALE_S", "15"))  # ESP32 posts every 3s
 
 

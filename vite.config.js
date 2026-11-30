@@ -2,18 +2,17 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-// Laptop Wi-Fi IP (same network as the ESP32 hotspot)
-const HOST_IP = "10.118.41.57";
-
+// Bind to 0.0.0.0 so Vite automatically listens on your current Wi-Fi IP (e.g. 10.131.81.57)
+// as well as localhost, preventing EADDRNOTAVAIL when your hotspot IP changes.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    host: HOST_IP,
+    host: "0.0.0.0",
     port: 5173,
     strictPort: true,
   },
   preview: {
-    host: HOST_IP,
+    host: "0.0.0.0",
     port: 5173,
     strictPort: true,
   },

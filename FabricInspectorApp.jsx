@@ -31,7 +31,10 @@ import {
   ZoomOut,
 } from "lucide-react";
 
-const DEFAULT_API_URL = "http://10.118.41.57:8000";
+const DEFAULT_API_URL =
+  typeof window !== "undefined" && window.location.hostname
+    ? `http://${window.location.hostname}:8000`
+    : "http://10.131.81.57:8000";
 
 export default function FabricInspectorApp() {
   // Navigation & Connection
